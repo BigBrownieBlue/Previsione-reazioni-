@@ -2,6 +2,7 @@ import streamlit as st
 from rdkit import Chem
 from rdkit.Chem import Draw
 from streamlit_ketcher import st_ketcher
+import streamlit.components.v1 as components
 import pandas as pd
 import engine
 import db
@@ -10,31 +11,40 @@ st.set_page_config(page_title="Previsione reazioni", layout="wide")
 st.title("Previsione di reazioni organiche")
 
 # --- Editor di molecole separato dalla pagina (touch) ---
-# 1) Gli editor di disegno catturano sempre il tocco: niente scorrimento della pagina sopra di loro.
-st.markdown("""
-<style>
-iframe[title*="ketcher" i] { touch-action: none !important; overscroll-behavior: contain; }
-/* Interruttore sempre visibile in alto a destra */
-.st-key-modo_disegno {
-    position: fixed; top: 3.6rem; right: 0.8rem; z-index: 999999;
-    background: rgba(128,128,128,0.25); backdrop-filter: blur(8px);
-    padding: 0.35rem 0.8rem; border-radius: 0.7rem;
-}
-</style>
-""", unsafe_allow_html=True)
+# Questo piccolo script (invisibile) entra nelle finestre di disegno e impedisce
+# che trascinare il dito dentro di esse faccia scorrere la pagina.
+components.html("""
+<script>
+(function () {
+  const P = window.parent;
+  const me = window.frameElement;
+  const css = 'html,body{overscroll-behavior:none!important;touch-action:none!important;}';
+  function patch(fr) {
+    let d;
+    try { d = fr.contentDocument; } catch (e) { return; }
+    if (!d || !d.body || !d.head || d.__bloccato) return;
+    d.__bloccato = true;
+    const stile = d.createElement('style');
+    stile.textContent = css;
+    d.head.appendChild(stile);
+    const main = P.document.querySelector('[data-testid="stMain"]') || P.document.querySelector('section.main');
+    const blocca = () => { P.document.documentElement.style.overflow = 'hidden'; if (main) main.style.overflow = 'hidden'; };
+    const sblocca = () => { P.document.documentElement.style.overflow = ''; if (main) main.style.overflow = ''; };
+    d.addEventListener('touchstart', blocca, {passive: true});
+    d.addEventListener('touchend', sblocca, {passive: true});
+    d.addEventListener('touchcancel', sblocca, {passive: true});
+    d.addEventListener('touchmove', function (e) { e.preventDefault(); }, {passive: false});
+  }
+  setInterval(function () {
+    P.document.querySelectorAll('iframe').forEach(function (f) { if (f !== me) patch(f); });
+  }, 400);
+})();
+</script>
+""", height=0)
 
-# 2) Modalità disegno: blocca del tutto lo scorrimento della pagina mentre disegni.
-modo_disegno = st.toggle("✏️ Modalità disegno (blocca la pagina)", key="modo_disegno")
-if modo_disegno:
-    st.markdown("""
-    <style>
-    html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"],
-    [data-testid="stMain"], section.main, .stMain {
-        overflow: hidden !important; overscroll-behavior: none !important;
-        touch-action: none !important;
-    }
-    </style>
-    """, unsafe_allow_html=True)
+def immagine(smiles, dim=(280, 220)):
+    m = Chem.MolFromSmiles(smiles)
+    return Draw.MolToImage(m, size=dim) if m else None
 
 REAGENTI_COMUNI = {
     "— nessuno —": "",
@@ -47,11 +57,6 @@ REAGENTI_COMUNI = {
     "Etanolo": "CCO",
     "Acido acetico": "CC(=O)O",
 }
-
-
-def immagine(smiles, dim=(280, 220)):
-    m = Chem.MolFromSmiles(smiles)
-    return Draw.MolToImage(m, size=dim) if m else None
 
 
 def editor(titolo, chiave):
