@@ -9,6 +9,33 @@ import db
 st.set_page_config(page_title="Previsione reazioni", layout="wide")
 st.title("Previsione di reazioni organiche")
 
+# --- Editor di molecole separato dalla pagina (touch) ---
+# 1) Gli editor di disegno catturano sempre il tocco: niente scorrimento della pagina sopra di loro.
+st.markdown("""
+<style>
+iframe[title*="ketcher" i] { touch-action: none !important; overscroll-behavior: contain; }
+/* Interruttore sempre visibile in alto a destra */
+.st-key-modo_disegno {
+    position: fixed; top: 3.6rem; right: 0.8rem; z-index: 999999;
+    background: rgba(128,128,128,0.25); backdrop-filter: blur(8px);
+    padding: 0.35rem 0.8rem; border-radius: 0.7rem;
+}
+</style>
+""", unsafe_allow_html=True)
+
+# 2) Modalità disegno: blocca del tutto lo scorrimento della pagina mentre disegni.
+modo_disegno = st.toggle("✏️ Modalità disegno (blocca la pagina)", key="modo_disegno")
+if modo_disegno:
+    st.markdown("""
+    <style>
+    html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"],
+    [data-testid="stMain"], section.main, .stMain {
+        overflow: hidden !important; overscroll-behavior: none !important;
+        touch-action: none !important;
+    }
+    </style>
+    """, unsafe_allow_html=True)
+
 REAGENTI_COMUNI = {
     "— nessuno —": "",
     "Acqua": "O",
